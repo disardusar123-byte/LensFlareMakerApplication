@@ -36,13 +36,19 @@ function tapText(pattern) {
 
 async function main() {
   sh('cmd connectivity airplane-mode enable');
+  sh('svc wifi disable');
+  sh('svc data disable');
+  await sleep(5000);
+  check(/Active default network: none/.test(sh('dumpsys connectivity')), 'the emulator really has no network');
   adb('install', '-r', 'out/debug.apk');
   const [device] = await _android.devices();
   device.setDefaultTimeout(180000);
   const errors = [];
   const open = async () => {
     sh(`am start -W -n ${PKG}/.MainActivity`);
-    const page = await (await device.webView({ pkg: PKG })).page();
+    // Pick the webview of the process that is running now: after a restart the old one can still be listed.
+    const socketName = `webview_devtools_remote_${sh(`pidof ${PKG}`)}`;
+    const page = await (await device.webView({ socketName })).page();
     page.on('pageerror', (e) => errors.push(e.message));
     await page.waitForFunction(() => window.FF && FF.app && document.querySelector('#view').width > 100, null, { timeout: 180000 });
     return page;
@@ -139,5 +145,5 @@ async function main() {
 }
 
 main()
-  .catch((e) => check(false, 'test run', e.message.split('\n').slice(0, 3).join(' ')))
+  .catch((e) => check(false, 'test run', `${e.message.split('\n').slice(0, 3).join(' ')} ${(e.stack.match(/android-test\.js:\d+/g) || []).join(' ')}`))
   .finally(() => { report(); process.exit(failed ? 1 : 0); });
