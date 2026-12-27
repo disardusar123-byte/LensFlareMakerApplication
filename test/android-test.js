@@ -38,8 +38,14 @@ async function main() {
   sh('cmd connectivity airplane-mode enable');
   sh('svc wifi disable');
   sh('svc data disable');
-  await sleep(5000);
-  check(/Active default network: none/.test(sh('dumpsys connectivity')), 'the emulator really has no network');
+  // The emulator also has wired-style links that airplane mode leaves up, so take down every link but loopback.
+  adb('root');
+  adb('wait-for-device');
+  sh("for i in $(ls /sys/class/net); do [ $i = lo ] || ip link set $i down; done");
+  await sleep(8000);
+  const network = sh('dumpsys connectivity | grep "Active default network" || true');
+  const links = sh('ip -o link show up | cut -d: -f2 | tr -d " " | tr "\\n" " "');
+  check(/none/.test(network), 'the emulator has no network', `${network}; links up: ${links}`);
   adb('install', '-r', 'out/debug.apk');
   const [device] = await _android.devices();
   device.setDefaultTimeout(180000);
@@ -122,6 +128,11 @@ async function main() {
   check(/documentsui/i.test(picker), 'Import opens the file picker', picker.slice(-70));
   // Choose the .ofp exported above. Driving the system picker is best effort.
   const ofp = /Reference Flare.*\.ofp/;
+  const onScreen = () => {
+    sh('uiautomator dump /sdcard/ui.xml');
+    return [...sh('cat /sdcard/ui.xml').matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).slice(0, 30).join(' / ');
+  };
+  const firstScreen = onScreen();
   if (!tapText(ofp)) {
     if (tapText(/Show roots/)) await sleep(1500);
     if (tapText(/^Downloads?$/)) await sleep(2500);
@@ -136,6 +147,8 @@ async function main() {
     check(after > before, 'importing an .ofp file adds a preset', `${before} -> ${after}`);
   } else {
     lines.push('SKIPPED choosing a file in the picker (could not drive the system screen)');
+    lines.push(`picker first showed: ${firstScreen}`);
+    lines.push(`picker then showed: ${onScreen()}`);
     fs.writeFileSync(`${OUT}/picker.png`, await device.screenshot());
     sh('input keyevent 4');
   }
