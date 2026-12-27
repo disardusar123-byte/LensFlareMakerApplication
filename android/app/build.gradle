@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Each build on GitHub gets a higher number, so a new APK installs over the old one.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+// The permanent signing key, when the repository secrets are set. See README.
+def keystore = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.presidentfx.flareforge'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.presidentfx.flareforge'
+        minSdk 29
+        targetSdk 35
+        versionCode buildNumber
+        versionName "1.${buildNumber}"
+    }
+
+    signingConfigs {
+        if (keystore) {
+            permanent {
+                storeFile file(keystore)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'flareforge'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.permanent : signingConfigs.debug
+        }
+    }
+
+    // The app's pages and scripts are the web/ folder at the top of the repository.
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../web']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
