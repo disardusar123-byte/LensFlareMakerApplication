@@ -127,7 +127,7 @@ async function main() {
   const picker = resumed();
   check(/documentsui/i.test(picker), 'Import opens the file picker', picker.slice(-70));
   // Choose the .ofp exported above. Driving the system picker is best effort.
-  const ofp = /Reference Flare.*\.ofp/;
+  const ofp = /^Original Reference Flare.*\.ofp$/;
   const onScreen = () => {
     sh('uiautomator dump /sdcard/ui.xml');
     return [...sh('cat /sdcard/ui.xml').matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).slice(0, 30).join(' / ');
